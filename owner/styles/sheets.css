@@ -1,0 +1,26 @@
+@layer components {
+  .owner-sheet {
+    @apply fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border-0 bg-surface p-0 text-ink shadow-2xl backdrop:bg-overlay;
+  }
+  .owner-sheet-panel {
+    @apply grid gap-4 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6;
+  }
+  .owner-sheet-heading {
+    @apply flex items-center justify-between gap-4 text-xl font-bold tracking-tight;
+  }
+  .owner-sheet-heading button {
+    @apply grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-surface-soft text-2xl hover:bg-brand-tint;
+  }
+  .owner-sheet-links {
+    @apply grid gap-1;
+  }
+  .owner-sheet-links a {
+    @apply flex min-h-13 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-surface-soft aria-[current=true]:bg-brand-soft;
+  }
+  .owner-sheet-status {
+    @apply px-3 text-sm text-muted;
+  }
+  .owner-sheet-account {
+    @apply flex items-center gap-3 border-t border-line pt-4 text-sm;
+  }
+}

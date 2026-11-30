@@ -27,12 +27,11 @@ export function CategoryForm({ storeId, categories, busy, runAction }: Props) {
     }
 
     return (
-        <section className="store-section">
-            <h2 className={ui.heading}>Категории</h2>
-            <ul className="my-4 space-y-2">
+        <section className="catalog-panel w-full max-w-3xl">
+            <ul className="space-y-2">
                 {categories.map((category) => (
                     <li key={category.id} className="flex items-center justify-between gap-3">
-                        <span>{category.name}</span>
+                        <span className="min-w-0 wrap-anywhere">{category.name}</span>
                         <button
                             className={ui.button}
                             disabled={busy}

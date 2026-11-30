@@ -1,3 +1,6 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOwnerSession } from "../../auth/session";
+import { ownerKeys } from "../../lib/queryKeys";
 import { useEffect, useRef, useState } from "react";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
@@ -9,12 +12,29 @@ type Code = { code: string; expires_at: string };
 export function TerminalDevices({ storeId, storeName }: { storeId: string; storeName: string }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const working = useRef(false);
-    const [devices, setDevices] = useState<Device[]>([]);
+    const { owner } = useOwnerSession();
+    const queryClient = useQueryClient();
+    const queryKey = [...ownerKeys.store(owner!.user.id, storeId), "devices"];
+    const [isOpen, setIsOpen] = useState(false);
+    const deviceList = useQuery({
+        queryKey,
+        enabled: isOpen,
+        queryFn: async ({ signal }) => {
+            const { data, error } = await supabase.from("terminal_devices")
+                .select("id, name, created_at, revoked_at").eq("store_id", storeId)
+                .order("created_at", { ascending: false }).abortSignal(signal);
+            if (error) throw error;
+            return data as Device[];
+        },
+    });
+    const devices = deviceList.data ?? [];
+    const loading = deviceList.isFetching;
     const [code, setCode] = useState<Code | null>(null);
     const [now, setNow] = useState(Date.now);
     const [busy, setBusy] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [actionError, setError] = useState("");
+    const error = actionError || (deviceList.isError || deviceList.isPaused
+        ? "Не удалось загрузить кассы. Попробуйте обновить список." : "");
     const [notice, setNotice] = useState("");
     const [revoking, setRevoking] = useState<Device | null>(null);
 
@@ -25,28 +45,8 @@ export function TerminalDevices({ storeId, storeName }: { storeId: string; store
     }, [code]);
     const remaining = code ? Math.max(0, Math.ceil((Date.parse(code.expires_at) - now) / 1000)) : 0;
 
-    async function loadDevices() {
-        setLoading(true);
-        try {
-            const { data, error } = await supabase.from("terminal_devices")
-                .select("id, name, created_at, revoked_at").eq("store_id", storeId).order("created_at", { ascending: false });
-            if (error) throw error;
-            setDevices(data ?? []);
-        } catch {
-            setError("Не удалось загрузить кассы. Попробуйте обновить список.");
-        } finally { setLoading(false); }
-    }
-
-    function open() {
-        setError(""); setNotice(""); setRevoking(null);
-        dialog.current?.showModal();
-        void loadDevices();
-    }
-
-    async function generate() {
-        if (working.current) return;
-        working.current = true; setBusy(true); setError(""); setNotice(""); setCode(null);
-        try {
+    const generateCode = useMutation({
+        mutationFn: async () => {
             const { data, error } = await supabase.functions.invoke("create-terminal-pairing-code", { body: { store_id: storeId } });
             if (error) {
                 if (error instanceof FunctionsHttpError) {
@@ -59,6 +59,28 @@ export function TerminalDevices({ storeId, storeName }: { storeId: string; store
                 typeof data.expires_at !== "string" || !Number.isFinite(Date.parse(data.expires_at))) {
                 throw new Error("Сервис вернул некорректный код подключения.");
             }
+            return data as Code;
+        },
+    });
+    const revokeDevice = useMutation({
+        mutationFn: async (deviceId: string) => {
+            const { error } = await supabase.rpc("revoke_terminal_device", { p_device_id: deviceId });
+            if (error) throw error;
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    });
+
+    function open() {
+        setError(""); setNotice(""); setRevoking(null);
+        dialog.current?.showModal();
+        setIsOpen(true);
+    }
+
+    async function generate() {
+        if (working.current) return;
+        working.current = true; setBusy(true); setError(""); setNotice(""); setCode(null);
+        try {
+            const data = await generateCode.mutateAsync();
             if (dialog.current?.open) { setNow(Date.now()); setCode(data); }
         } catch (error) { setError(error instanceof Error ? error.message : "Не удалось создать код."); }
         finally { working.current = false; setBusy(false); }
@@ -68,10 +90,8 @@ export function TerminalDevices({ storeId, storeName }: { storeId: string; store
         if (!revoking || working.current) return;
         working.current = true; setBusy(true); setError(""); setNotice("");
         try {
-            const { error } = await supabase.rpc("revoke_terminal_device", { p_device_id: revoking.id });
-            if (error) throw error;
+            await revokeDevice.mutateAsync(revoking.id);
             setNotice(`Касса «${revoking.name}» отключена.`); setRevoking(null);
-            await loadDevices();
         } catch { setError("Не удалось отключить кассу. Повторите попытку."); }
         finally { working.current = false; setBusy(false); }
     }
@@ -79,7 +99,7 @@ export function TerminalDevices({ storeId, storeName }: { storeId: string; store
     return <>
         <button type="button" className={ui.button} onClick={open}>Кассы</button>
         <dialog ref={dialog} className="terminal-dialog pairing-dialog" aria-labelledby="owner-terminals-title"
-            onClose={() => { setCode(null); setRevoking(null); }}>
+            onClose={() => { setIsOpen(false); setCode(null); setRevoking(null); }}>
             <div className="terminal-dialog-header">
                 <h2 id="owner-terminals-title">Кассы магазина</h2>
                 <button className={ui.button} type="button" aria-label="Закрыть" onClick={() => dialog.current?.close()}>×</button>
@@ -105,7 +125,7 @@ export function TerminalDevices({ storeId, storeName }: { storeId: string; store
             {notice && <p className={ui.notice} role="status">{notice}</p>}
             <div className="row-between pairing-list-heading">
                 <h3 className={ui.subheading}>Подключённые устройства</h3>
-                <button className={ui.button} type="button" disabled={loading || busy} onClick={() => { setError(""); void loadDevices(); }}>Обновить</button>
+                <button className={ui.button} type="button" disabled={loading || busy} onClick={() => { setError(""); void deviceList.refetch(); }}>Обновить</button>
             </div>
             {loading ? <p role="status" className={ui.muted}>Загружаем кассы…</p> : !devices.length ?
                 <p className={ui.muted}>К этому магазину пока не подключали кассы.</p> :

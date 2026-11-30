@@ -10,7 +10,7 @@ export const storeErrorMessage = (error: unknown) =>
         ? String(error.message)
         : "Не удалось выполнить запрос. Проверьте подключение.";
 
-export async function requireStoreOwner(storeId: string) {
+export async function requireStoreOwner(storeId: string, signal: AbortSignal) {
     const {
         data: { user },
         error: authError,
@@ -24,12 +24,12 @@ export async function requireStoreOwner(storeId: string) {
         .eq("user_id", user.id)
         .eq("role", "owner")
         .eq("is_active", true)
-        .maybeSingle();
+        .abortSignal(signal).maybeSingle();
     if (error) throw error;
     if (!membership) throw new Error("Магазин не найден или у вас нет прав владельца.");
 }
 
-export async function readAllStoreRows<T>(table: string, columns: string, storeId: string): Promise<T[]> {
+export async function readAllStoreRows<T>(table: string, columns: string, storeId: string, signal: AbortSignal): Promise<T[]> {
     const rows: T[] = [];
     for (let from = 0; ; from += 500) {
         const { data, error } = await supabase
@@ -37,21 +37,22 @@ export async function readAllStoreRows<T>(table: string, columns: string, storeI
             .select(columns)
             .eq("store_id", storeId)
             .order("id")
-            .range(from, from + 499);
+            .range(from, from + 499).abortSignal(signal);
         if (error) throw error;
         rows.push(...(data as unknown as T[]));
         if (data.length < 500) return rows;
     }
 }
 
-export async function readStoreCatalog(storeId: string) {
+export async function readStoreCatalog(storeId: string, signal: AbortSignal) {
     const [storeResult, categories, products] = await Promise.all([
-        supabase.from("stores").select("id, name, address").eq("id", storeId).single(),
-        readAllStoreRows<Category>("categories", "id, name", storeId),
+        supabase.from("stores").select("id, name, address").eq("id", storeId).abortSignal(signal).single(),
+        readAllStoreRows<Category>("categories", "id, name", storeId, signal),
         readAllStoreRows<Product>(
             "products",
             "id, name, category_id, unit, price, stock, updated_at, is_active",
             storeId,
+            signal,
         ),
     ]);
     if (storeResult.error) throw storeResult.error;

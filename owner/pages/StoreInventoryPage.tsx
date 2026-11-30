@@ -1,184 +1,95 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { CategoryForm } from "../components/store/CategoryForm";
-import { OwnerMovementForm } from "../components/store/OwnerMovementForm";
 import { ProductForm } from "../components/store/ProductForm";
-import { storeErrorMessage } from "../lib/storeData";
 import { ui } from "../../shared/lib/ui";
-import { StoreHeader } from "../components/store/StoreHeader";
+import { money } from "../../shared/lib/formatters";
 import type { StoreLayoutContext } from "../layouts/StoreLayout";
+import { useStoreAction } from "../lib/useStoreAction";
 
 export default function StoreInventoryPage() {
-    const { store, categories, products, catalogError, reloadCatalog } =
-        useOutletContext<StoreLayoutContext>();
-
-    const storeId = store.id;
-
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const [notice, setNotice] = useState("");
+    const { store, categories, products, catalogError, reloadCatalog } = useOutletContext<StoreLayoutContext>();
+    const { busy, error, notice, run, clearFeedback } = useStoreAction(reloadCatalog);
     const [search, setSearch] = useState("");
-    const [editorVersion, setEditorVersion] = useState(0);
-
-    const [searchParams, setSearchParams] = useSearchParams();
-    const productId = searchParams.get("product");
-
-    useEffect(() => {
-        if (productId !== null && window.matchMedia("(width < 80rem)").matches) {
-            document.getElementById("product-editor")?.scrollIntoView({ block: "start" });
-        }
-    }, [productId]);
-
-    const busyRef = useRef(false);
-    const mounted = useRef(false);
-
-    useEffect(() => {
-        mounted.current = true;
-        return () => {
-            mounted.current = false;
-        };
-    }, []);
-
-    async function run(action: () => Promise<void>, success: string) {
-        if (busyRef.current) return;
-        busyRef.current = true;
-        setBusy(true);
-        setError("");
-        setNotice("");
-        try {
-            await action();
-            if (!mounted.current) return;
-            setNotice(success);
-            await reloadCatalog();
-        } catch (error) {
-            setError(storeErrorMessage(error));
-        } finally {
-            setBusy(false);
-            busyRef.current = false;
-        }
-    }
-
-    function resetProductEditor() {
-        if (!mounted.current) return;
-        setEditorVersion((current) => current + 1);
-        if (productId !== null) {
-            setSearchParams(
-                (current) => {
-                    const next = new URLSearchParams(current);
-                    next.delete("product");
-                    return next;
-                },
-                { replace: true },
-            );
-        }
-    }
-
+    const [params, setParams] = useSearchParams();
+    const productId = params.get("product");
     const editing = products.find((product) => product.id === productId) ?? null;
+    const showCategories = productId === null && params.has("categories");
+    const showEditor = productId !== null || params.has("new");
+    const heading = useRef<HTMLHeadingElement>(null);
+    const screen = productId ?? (showCategories ? "categories" : showEditor ? "new" : "list");
+    const previousScreen = useRef(screen);
+    const query = search.trim().toLocaleLowerCase();
+    const visibleProducts = products.filter((product) => product.name.toLocaleLowerCase().includes(query));
+
+    useLayoutEffect(() => {
+        if (previousScreen.current === screen) return;
+        previousScreen.current = screen;
+        heading.current?.focus({ preventScroll: true });
+        heading.current?.scrollIntoView({ block: "start" });
+    }, [screen]);
+
+    function open(params: Record<string, string>) {
+        clearFeedback();
+        setParams(params);
+    }
 
     return (
-        <main className="management-page !max-w-[1600px]">
-            <StoreHeader
-                backTo={`/store/${storeId}`}
-                backLabel="Вернуться в магазин"
-                title="Управление товарами"
-                description="Создавайте категории и обновляйте товары, чтобы управлять ассортиментом вашего магазина."
-            >
-                <button
-                    className={ui.button}
-                    disabled={busy}
-                    onClick={() => void reloadCatalog()}
-                >
-                    Обновить данные
-                </button>
-            </StoreHeader>
-            {(error || catalogError) && (
-                <p className={ui.error} role="alert">
-                    {error || catalogError}
-                </p>
-            )}
-            {notice && (
-                <p className={ui.notice} role="status">
-                    {notice}
-                </p>
-            )}
-            <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(280px,1fr)_minmax(0,2fr)]">
-                <section className="inventory-catalog">
-                    <div className="flex items-center justify-between gap-3">
-                        <h2 className={ui.heading}>
-                            Товары <span className="text-muted">{products.length}</span>
-                        </h2>
-                        <button className={ui.button} disabled={busy} onClick={() => {
-                            resetProductEditor();
-                            document.getElementById("product-editor")?.scrollIntoView({ block: "start" });
-                        }}>
-                            + Добавить
-                        </button>
-                    </div>
-                    <label className={ui.label}>
-                        Поиск товара
-                        <input
-                            className={ui.input}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Название товара"
-                        />
-                    </label>
-                    <div className="inventory-product-list mt-4 max-h-[65vh] space-y-2 overflow-y-auto">
-                        {products
-                            .filter((product) => product.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
-                            .map((product) => (
-                                <button
-                                    key={product.id}
-                                    disabled={busy}
-                                    aria-pressed={product.id === productId}
-                                    className="inventory-product"
-                                    onClick={() =>
-                                        setSearchParams((current) => {
-                                            const next = new URLSearchParams(current);
-                                            next.set("product", product.id);
-                                            return next;
-                                        })
-                                    }
-                                >
-                                    <strong className="block break-words">{product.name}</strong>
-                                    <span className="mt-1 block text-sm text-muted">
-                                        {product.stock ?? 0} {product.unit ?? "шт"} ·{" "}
-                                        {Number(product.price ?? 0).toLocaleString("ru-RU")} за {product.unit ?? "шт"}
-                                    </span>
-                                </button>
-                            ))}
-                        {!products.length && (
-                            <p className="py-6 text-sm text-muted">Добавьте первый товар через форму.</p>
-                        )}
-                        {!!products.length &&
-                            !products.some((product) =>
-                                product.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-                            ) && <p className="py-6 text-sm text-muted">Товары не найдены.</p>}
-                    </div>
-                </section>
-                {productId !== null && !editing ? (
-                    <section className="store-section">
+        <main className="owner-page">
+            <header className="owner-page-heading">
+                <h1 ref={heading} tabIndex={-1}>{showCategories ? "Категории" : "Товары"}</h1>
+                {showEditor || showCategories ? (
+                    <button type="button" className={ui.button} disabled={busy} onClick={() => open({})}>К товарам</button>
+                ) : (
+                    <button type="button" className="ui-button-base button-link-primary" disabled={busy}
+                        onClick={() => open({ new: "" })}>Добавить товар</button>
+                )}
+            </header>
+            {(error || catalogError) && <p className="ui-error m-0" role="alert">{error || catalogError}</p>}
+            {notice && <p className="ui-notice m-0" role="status">{notice}</p>}
+            {showCategories ? (
+                <CategoryForm storeId={store.id} categories={categories} busy={busy} runAction={run} />
+            ) : showEditor ? (
+                productId !== null && !editing ? (
+                    <section className="catalog-panel">
                         <p role="alert">Товар не найден в этом магазине.</p>
-                        <button className={ui.button} disabled={busy} onClick={resetProductEditor}>
-                            Добавить новый товар
-                        </button>
                     </section>
                 ) : (
-                    <ProductForm
-                        key={`${productId ?? "new"}:${editorVersion}`}
-                        storeId={storeId}
-                        categories={categories}
-                        editing={editing}
-                        busy={busy}
-                        runAction={run}
-                        onClose={resetProductEditor}
-                    />
-                )}
-            </div>
-            <div className="grid items-start gap-6 lg:grid-cols-2">
-                <CategoryForm storeId={storeId} categories={categories} busy={busy} runAction={run} />
-                <OwnerMovementForm storeId={storeId} products={products} busy={busy} runAction={run} />
-            </div>
+                    <ProductForm key={screen} storeId={store.id} categories={categories} editing={editing}
+                        busy={busy} runAction={run} onClose={() => setParams({}, { replace: true })} />
+                )
+            ) : (
+                <section className="catalog-panel" aria-label="Каталог товаров">
+                    <label className={ui.label}>
+                        Поиск товара
+                        <input className={ui.input} type="search" value={search}
+                            onChange={(event) => setSearch(event.target.value)} placeholder="Название товара" />
+                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm text-muted">Товаров: {visibleProducts.length}</p>
+                        <button type="button" className={ui.button + " text-sm"} disabled={busy}
+                            onClick={() => open({ categories: "" })}>Категории</button>
+                    </div>
+                    {visibleProducts.length ? (
+                        <ul className="catalog-list">
+                            {visibleProducts.map((product) => (
+                                <li key={product.id}>
+                                    <button type="button" className="catalog-row" disabled={busy}
+                                        onClick={() => open({ product: product.id })}>
+                                        <span className="min-w-0 flex-1 wrap-anywhere">
+                                            <strong className="block">{product.name}</strong>
+                                            <span className="text-sm text-muted">{money(Number(product.price ?? 0))} / {product.unit ?? "шт"}</span>
+                                        </span>
+                                        <span aria-hidden="true">›</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="catalog-empty">{products.length ? "Товары не найдены." : "В магазине пока нет товаров."}</p>
+                    )}
+                </section>
+            )}
         </main>
     );
 }

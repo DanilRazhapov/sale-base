@@ -3,222 +3,48 @@
     @apply flex h-dvh flex-col;
   }
   .owner-layout {
-    @apply flex min-h-0 flex-1 flex-col bg-canvas;
+    @apply flex min-h-0 flex-1 flex-col bg-canvas text-ink;
   }
   .owner-header {
-    @apply relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-6 py-4 max-sm:px-3;
+    @apply shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)];
   }
-  .owner-body {
-    @apply grid min-h-0 flex-1 grid-cols-[15rem_minmax(0,1fr)] max-md:grid-cols-1;
+  .owner-header-inner {
+    @apply mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-8;
   }
-  .owner-sidebar {
-    @apply overflow-y-auto border-r border-line bg-surface p-3 max-md:hidden;
+  .owner-brand {
+    @apply shrink-0 text-lg font-bold tracking-tight text-ink;
   }
-  .owner-sidebar nav {
-    @apply flex flex-col gap-1;
+  .owner-store-trigger {
+    @apply flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl bg-surface-soft px-3 text-sm font-semibold hover:bg-brand-tint;
   }
-  .owner-sidebar a {
-    @apply relative flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-muted hover:bg-surface-soft aria-[current=page]:bg-brand-tint aria-[current=page]:text-ink aria-[current=true]:bg-brand-tint aria-[current=true]:text-ink;
-    transition: background-color 160ms ease, color 160ms ease, transform 120ms ease;
+  .owner-content {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-py-4;
   }
-  .owner-sidebar a:active {
-    transform: scale(0.96);
+  .owner-bottom-nav {
+    @apply shrink-0 border-t border-line bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2;
   }
-  .owner-sidebar a:focus-visible {
-    @apply outline-2 outline-offset-2 outline-brand;
+  .owner-bottom-nav-inner {
+    @apply mx-auto grid w-full max-w-xl grid-cols-5 gap-0.5 px-2 sm:gap-2;
   }
-  .owner-nav-disabled {
-    @apply flex cursor-default items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-muted opacity-60;
+  .owner-bottom-nav :is(a, button) {
+    @apply flex min-h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1 text-[10px] font-semibold text-muted hover:bg-surface-soft aria-[current=page]:bg-brand-soft aria-[current=page]:text-ink disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent sm:text-xs;
   }
   .owner-nav-icon {
     @apply size-5 shrink-0;
   }
-  .owner-nav-group {
-    @apply mt-3 flex min-w-0 flex-col gap-1 border-t border-line pt-3;
-  }
-  .owner-nav-label {
-    @apply px-3 pb-1 text-xs font-semibold tracking-wide text-muted;
-  }
-  .owner-nav-stores {
-    @apply flex flex-col gap-1 max-md:flex-row max-md:overflow-x-auto max-md:pb-1;
-  }
-  .owner-nav-stores a {
-    @apply max-md:max-w-64 max-md:shrink-0;
-  }
-  .owner-nav-store-name {
-    @apply min-w-0 wrap-anywhere max-md:truncate;
-  }
-  .owner-nav-status {
-    @apply px-3 py-2 text-xs leading-relaxed text-muted;
-  }
-  @media (width < 48rem) {
-    .owner-nav-group:not(:has(.owner-nav-stores)) {
-      @apply flex-row flex-wrap;
-    }
-    .owner-nav-label {
-      @apply w-full;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .owner-sidebar a {
-      transition: none;
-    }
-    .owner-sidebar a:active {
-      transform: none;
-    }
-  }
-  .owner-content {
-    @apply flex min-h-0 min-w-0 flex-col overflow-auto;
-  }
-  .owner-content > main {
-    @apply min-h-auto w-full flex-1;
-  }
-  .owner-account,
-  .owner-store-picker {
-    @apply relative min-w-0 max-w-64;
-  }
-  .owner-account summary,
-  .owner-store-picker summary {
-    @apply flex cursor-pointer list-none items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm font-semibold hover:bg-surface-soft;
-  }
-  .owner-account summary::-webkit-details-marker,
-  .owner-store-picker summary::-webkit-details-marker {
-    display: none;
-  }
-  .owner-store-picker summary {
-    @apply border-brand-line bg-brand-soft text-brand;
-  }
-  .owner-store-chevron {
-    @apply shrink-0 transition-transform duration-200 motion-reduce:transition-none;
-  }
-  .owner-store-picker[open] .owner-store-chevron {
-    @apply rotate-180;
-  }
-  .owner-store-menu {
-    @apply absolute top-full left-0 mt-2 grid max-h-[min(24rem,60dvh)] w-72 max-w-[calc(100vw-1.5rem)] gap-1 overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-lg;
-  }
-  .owner-store-picker[open] .owner-store-menu {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: owner-store-drop 180ms ease-out;
-    }
-  }
-  .owner-store-menu a,
-  .owner-store-menu p {
-    @apply rounded-lg px-3 py-2.5 text-sm wrap-anywhere;
-  }
-  .owner-store-menu a {
-    @apply hover:bg-surface-soft aria-[current=true]:bg-brand-soft aria-[current=true]:text-brand;
-  }
-  .owner-store-menu p {
-    @apply text-muted;
-  }
-  .owner-account-menu {
-    @apply absolute top-full right-0 mt-2 grid w-64 max-w-[calc(100vw-1.5rem)] gap-1 rounded-xl border border-line bg-surface p-2 shadow-lg;
-  }
-  .owner-account-menu p {
-    @apply px-3 py-2 text-xs wrap-anywhere;
-  }
-  .owner-account-menu a,
-  .owner-account-menu button {
-    @apply rounded-lg px-3 py-2.5 text-left text-sm aria-disabled:cursor-default aria-disabled:text-muted;
-  }
-  .owner-account-menu button:not([aria-disabled="true"]) {
-    @apply cursor-pointer hover:bg-surface-soft;
-  }
-  .owner-footer {
-    @apply shrink-0 border-t border-line bg-surface px-6 py-4 text-center text-sm text-muted;
-  }
-  .owner-account-identity {
-    @apply font-semibold;
-  }
-  .owner-mobile-nav {
-    @apply hidden;
-  }
-  .owner-mobile-menu {
-    @apply fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border-0 bg-surface p-0 text-ink shadow-2xl backdrop:bg-overlay;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .owner-mobile-menu-content {
-    @apply p-4;
-  }
-  .owner-mobile-menu-heading {
-    @apply mb-4 flex items-center justify-between gap-3 pl-3;
-  }
-  .owner-mobile-menu-heading h2 {
-    @apply text-lg font-semibold;
-  }
-  .owner-mobile-menu-heading button {
-    @apply grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-surface-soft text-2xl;
-  }
-  .owner-mobile-menu nav a {
-    @apply flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold wrap-anywhere hover:bg-surface-soft aria-[current=page]:bg-brand-soft;
-  }
   .owner-layout :is(a, button, summary):focus-visible {
     @apply outline-2 outline-offset-2 outline-brand;
   }
-  @media (width < 48rem) {
-    .owner-header {
-      @apply gap-3 px-4 py-3;
-      padding-top: max(0.75rem, env(safe-area-inset-top));
-    }
-    .owner-store-picker {
-      @apply max-w-none flex-1;
-    }
-    .owner-store-picker summary {
-      @apply min-h-11 justify-between border-0 bg-transparent px-0 text-base;
-    }
-    .owner-account summary {
-      @apply size-11 justify-center rounded-full bg-surface-soft p-0;
-    }
-    .owner-account-name,
-    .owner-account summary > span:last-child {
-      @apply hidden;
-    }
-    .owner-mobile-nav {
-      @apply z-10 flex shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 pt-2;
-      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-    }
-    .owner-mobile-nav :is(a, button) {
-      @apply flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-muted no-underline aria-[current=page]:bg-brand-soft aria-[current=page]:text-ink;
-    }
-    .owner-mobile-nav .owner-nav-icon {
-      @apply size-5;
-    }
-    .owner-content {
-      overscroll-behavior-y: contain;
-      scroll-padding-block: 1rem;
-    }
-    .owner-footer {
-      @apply border-0 bg-transparent px-4 py-5 text-xs;
-    }
-    .owner-content .management-page {
-      @apply p-4;
-    }
-    .owner-content .ui-title {
-      @apply text-2xl wrap-anywhere;
-    }
-    .owner-content .ui-input {
-      @apply text-base;
-    }
-    .owner-content .page-intro {
-      @apply mt-5 mb-5 gap-4;
-    }
-    .owner-content .page-intro h1 {
-      @apply text-2xl;
-    }
-    .owner-content .store-create-form {
-      @apply p-4;
-    }
+  .owner-content .ui-input {
+    @apply text-base;
   }
-}
-
-@keyframes owner-store-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-0.5rem);
+  .owner-page {
+    @apply mx-auto grid w-full max-w-6xl content-start gap-5 px-4 py-5 sm:gap-6 sm:px-8 sm:py-8;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  .owner-page-heading {
+    @apply flex flex-wrap items-start justify-between gap-3 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight [&_h1]:wrap-anywhere sm:[&_h1]:text-4xl;
+  }
+  .owner-content .management-page {
+    @apply max-sm:p-4;
   }
 }

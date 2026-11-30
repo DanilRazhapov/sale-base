@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { useCashierSession } from "../auth/session";
 import { loginCashier } from "../auth/offlineCashier";
@@ -8,27 +9,28 @@ export default function CashierLoginPage({ ownerAppUrl }: { ownerAppUrl?: string
     const { startSession } = useCashierSession();
     const [name, setName] = useState("");
     const [pin, setPin] = useState("");
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const working = useRef(false);
+    const signIn = useMutation({ mutationFn: () => loginCashier(name.trim(), pin) });
+    const busy = signIn.isPending;
+
     async function login(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
         if (working.current) return;
         working.current = true;
 
-        setBusy(true);
         setError("");
 
         try {
-            const offline = await loginCashier(name.trim(), pin);
+            const offline = await signIn.mutateAsync();
             setPin("");
             startSession(offline);
         } catch (error) {
             setError(error instanceof Error ? error.message : "Не удалось войти.");
         } finally {
             working.current = false;
-            setBusy(false);
+            signIn.reset();
         }
     }
     return (

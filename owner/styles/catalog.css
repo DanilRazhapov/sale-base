@@ -1,0 +1,47 @@
+@layer components {
+  .catalog-panel {
+    @apply grid min-w-0 gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6;
+  }
+  .catalog-list {
+    @apply divide-y divide-line border-t border-line;
+  }
+  .catalog-row {
+    @apply flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-3 text-left text-ink hover:bg-surface-soft disabled:opacity-50 sm:px-3;
+  }
+  .catalog-empty {
+    @apply py-4 text-center text-sm text-muted;
+  }
+  .product-editor {
+    @apply grid w-full max-w-3xl gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6;
+  }
+  .product-editor > p {
+    @apply text-sm text-muted;
+  }
+  .product-editor > button {
+    @apply justify-self-start;
+  }
+  .product-image-field {
+    @apply min-w-0 rounded-xl border border-dashed border-line bg-surface-soft p-3 sm:col-span-2 sm:p-5;
+  }
+  .stock-search {
+    @apply grid gap-3 sm:grid-cols-2;
+  }
+  .stock-status-filters {
+    @apply flex flex-wrap gap-2;
+  }
+  .stock-status-filters button {
+    @apply min-h-11 cursor-pointer rounded-xl bg-surface-soft px-3 text-sm font-semibold hover:bg-brand-tint aria-pressed:bg-action aria-pressed:text-on-action;
+  }
+  .stock-quantity {
+    @apply max-w-[45%] text-right font-bold wrap-anywhere tabular-nums;
+  }
+  .stock-badge {
+    @apply mt-1 inline-block rounded-lg px-2 py-1 text-xs font-semibold;
+  }
+  .stock-badge-empty, .stock-badge-critical {
+    @apply bg-danger-soft text-danger;
+  }
+  .stock-badge-low {
+    @apply bg-warning-soft text-warning;
+  }
+}

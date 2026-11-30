@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { ui } from "../../shared/lib/ui";
 import { useRef, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
@@ -7,28 +8,33 @@ import { AuthLayout } from "../components/AuthLayout";
 const OwnerLoginPage = () => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [busy, setBusy] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
     const submitting = useRef(false);
     const location = useLocation();
+
+    const submit = useMutation({
+        mutationFn: async () => {
+            const { error } = await supabase.auth.signInWithPassword({
+                email: email.trim(),
+                password,
+            });
+            if (error) throw error;
+        },
+    });
+    const busy = submit.isPending;
 
     async function handleLogIn(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (submitting.current) return;
         submitting.current = true;
-        setBusy(true);
         setErrorMessage("");
         try {
-            const { error } = await supabase.auth.signInWithPassword({
-                email: email.trim(),
-                password,
-            });
-            if (error) setErrorMessage(error.message);
-        } catch {
-            setErrorMessage("Не удалось войти. Проверьте подключение и попробуйте снова.");
+            await submit.mutateAsync();
+        } catch (error) {
+            setErrorMessage(error instanceof Error ? error.message : "Не удалось войти. Проверьте подключение и попробуйте снова.");
         } finally {
             submitting.current = false;
-            setBusy(false);
+            submit.reset();
         }
     }
 

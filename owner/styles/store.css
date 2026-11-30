@@ -1,10 +1,4 @@
 @layer components {
-  .store-section {
-    @apply mt-6 rounded-2xl border border-line bg-surface p-6 max-sm:p-4;
-  }
-  .product-editor {
-    @apply min-w-0 rounded-2xl border border-line bg-surface p-8 max-sm:p-4;
-  }
   .store-create-form {
     @apply rounded-2xl border border-line bg-surface p-8 max-lg:p-6 max-[400px]:px-4;
   }
@@ -20,123 +14,43 @@
   .store-next-steps {
     @apply pt-6 [&_h2]:text-base [&_ol]:mt-4 [&_ol]:flex [&_ol]:list-none [&_ol]:flex-col [&_ol]:gap-5 [&_ol]:p-0 [&_ol]:[counter-reset:step] [&_li]:relative [&_li]:pl-11 [&_li]:[counter-increment:step] [&_li]:before:absolute [&_li]:before:top-0 [&_li]:before:left-0 [&_li]:before:grid [&_li]:before:size-7 [&_li]:before:place-items-center [&_li]:before:rounded-lg [&_li]:before:border [&_li]:before:border-brand-line [&_li]:before:bg-brand-soft [&_li]:before:text-xs [&_li]:before:font-bold [&_li]:before:text-brand [&_li]:before:content-[counter(step)] [&_strong]:block [&_strong]:text-sm [&_li>span]:mt-1 [&_li>span]:block [&_li>span]:text-xs [&_li>span]:text-muted;
   }
-  .home-welcome {
-    @apply mt-8 flex items-center justify-between gap-7 rounded-3xl border border-line bg-brand-tint p-9 max-md:gap-4 max-md:p-6 [&_h1]:my-3 [&_h1]:text-[clamp(1.75rem,3.2vw,2.4rem)] [&_h1]:leading-tight [&_h1]:tracking-tight [&_h1]:wrap-anywhere [&_p]:max-w-xl [&_p]:text-muted;
+  .store-section {
+    @apply min-w-0 space-y-3 rounded-2xl border border-line bg-surface p-4 sm:p-6;
   }
-  .home-avatar {
-    @apply grid size-24 shrink-0 place-items-center rounded-3xl border-8 border-surface/70 bg-brand-soft text-4xl font-bold text-brand max-md:size-16 max-md:border-4 max-md:text-2xl max-[440px]:hidden;
-  }
-  .home-status {
-    @apply mt-6 flex items-center gap-4 rounded-2xl border border-line bg-surface/70 px-6 py-5 [&_p]:text-sm [&_p]:wrap-anywhere [&_small]:text-muted;
-  }
-  .home-status-dot {
-    @apply size-2.5 shrink-0 rounded-full bg-success;
-  }
-  .store-count {
-    @apply inline-grid min-w-6.5 place-items-center rounded-lg bg-brand-tint px-2 py-0.5 text-xs font-bold text-brand;
-  }
-  .store-card {
-    @apply flex min-h-56 flex-col rounded-2xl border border-line bg-surface p-6 text-ink no-underline transition hover:border-brand-hover hover:shadow-sm motion-reduce:transition-none [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:wrap-anywhere [&>p]:flex-1 [&>p]:text-sm [&>p]:text-muted [&>p]:wrap-anywhere;
-  }
-  .store-status {
-    @apply inline-flex items-center gap-1 rounded-md bg-success-soft px-2 py-1 text-[10px] font-semibold text-success;
-  }
-  .stores-empty {
-    @apply rounded-2xl border border-dashed border-line-strong bg-surface/60 px-6 py-11 text-center [&>span]:mx-auto [&>span]:mb-4 [&_h3]:text-xl [&>p]:mx-auto [&>p]:mt-2 [&>p]:mb-5 [&>p]:max-w-sm [&>p]:text-sm [&>p]:text-muted;
-  }
-  .store-create-sidebar {
-    @apply sticky top-6 rounded-2xl border border-line bg-surface p-6 max-md:static [&>h2]:mt-4 [&>h2]:mb-2 [&>p:not([role])]:mb-6 [&>p:not([role])]:text-sm [&>p:not([role])]:text-muted [&>p[role]]:mt-4;
-  }
-  .inventory-catalog {
-    @apply min-w-0 rounded-2xl border border-line bg-surface p-5;
-  }
-  .inventory-product {
-    @apply w-full rounded-xl border border-line bg-surface p-4 text-left text-ink disabled:opacity-50 hover:bg-surface-soft aria-pressed:border-brand-hover aria-pressed:bg-brand-soft;
+  .store-section summary {
+    @apply cursor-pointer rounded-lg bg-surface-soft px-3 py-2.5 text-sm font-semibold;
   }
   .store-statistics {
-    @apply mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-4 [&_article]:min-w-0 [&_article]:rounded-2xl [&_article]:border [&_article]:border-line [&_article]:bg-surface-soft [&_article]:p-5 [&_span]:block [&_strong]:mt-2 [&_strong]:block [&_strong]:text-2xl [&_strong]:wrap-anywhere;
+    @apply grid grid-cols-2 gap-3 lg:grid-cols-4;
   }
-  .product-image-field {
-    @apply sm:col-span-2 rounded-xl border border-dashed border-line bg-surface-soft p-5;
+  .store-statistics article {
+    @apply grid min-w-0 content-start gap-2 rounded-2xl border border-line bg-surface p-3 text-sm sm:p-5;
   }
-  .stock-warning {
-    @apply text-warning;
+  .store-statistics strong {
+    @apply text-lg font-semibold wrap-anywhere sm:text-2xl;
   }
-  .stock-critical {
-    @apply text-danger;
+  .operations-table {
+    @apply max-lg:overflow-visible;
   }
-  .product-editor {
-    scroll-margin-top: 1rem;
+  .operations-table :is(table, tbody) {
+    @apply max-lg:block;
   }
-  @media (width < 48rem) {
-    .store-section,
-    .inventory-catalog,
-    .product-editor {
-      @apply min-w-0 p-4;
-    }
-    .store-section h2,
-    .product-editor h2 {
-      @apply text-lg wrap-anywhere;
-    }
-    .product-editor > p {
-      @apply mt-4 text-xs text-muted;
-    }
-    .inventory-product-list {
-      @apply max-h-72;
-    }
-    .stock-filters {
-      @apply flex-col items-stretch gap-3;
-    }
-    .stock-filters > label,
-    .stock-filters > div {
-      flex-basis: auto;
-    }
-    .stock-filters > label:last-child {
-      @apply min-h-11;
-    }
-    .owner-card-table {
-      @apply overflow-visible;
-    }
-    .owner-card-table :is(table, tbody) {
-      @apply block;
-    }
-    .owner-card-table thead {
-      @apply sr-only;
-    }
-    .owner-card-table tr {
-      @apply mb-3 block rounded-xl border border-line p-3;
-    }
-    .owner-card-table td {
-      @apply flex min-w-0 items-baseline justify-between gap-4 border-0 px-0 py-1.5 text-right text-sm wrap-anywhere;
-    }
-    .owner-card-table td::before {
-      content: attr(data-label);
-      @apply shrink-0 text-left text-xs font-normal text-muted;
-    }
-    .owner-card-table td:first-child {
-      @apply mb-2 block border-b border-line pb-3 text-left text-base font-semibold;
-    }
-    .owner-card-table td:first-child::before,
-    .owner-card-table td:last-child::before {
-      content: none;
-    }
-    .owner-card-table td:last-child {
-      @apply pt-3;
-    }
-    .owner-card-table td:last-child :is(a, button) {
-      @apply w-full justify-center text-center;
-    }
-    .store-statistics {
-      @apply grid-cols-2 gap-3;
-    }
-    .store-statistics article {
-      @apply p-3 text-xs;
-    }
-    .store-statistics strong {
-      @apply text-lg;
-    }
-    .store-section li > span {
-      @apply min-w-0 wrap-anywhere;
-    }
+  .operations-table thead {
+    @apply max-lg:sr-only;
+  }
+  .operations-table tr {
+    @apply max-lg:mb-3 max-lg:block max-lg:rounded-xl max-lg:border max-lg:border-line max-lg:px-3 max-lg:py-1;
+  }
+  .operations-table tr > td {
+    @apply max-lg:flex max-lg:min-w-0 max-lg:items-baseline max-lg:justify-between max-lg:gap-3 max-lg:border-0 max-lg:px-0 max-lg:py-1.5 max-lg:text-right max-lg:text-sm max-lg:wrap-anywhere;
+  }
+  .operations-table td::before {
+    @apply max-lg:content-[attr(data-label)] max-lg:shrink-0 max-lg:text-left max-lg:text-xs max-lg:text-muted;
+  }
+  .operations-table td[data-label="Действие"]::before {
+    @apply max-lg:content-none;
+  }
+  .operations-table td > button {
+    @apply max-lg:w-full;
   }
 }

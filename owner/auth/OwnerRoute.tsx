@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { ownerKeys } from "../lib/queryKeys";
 import { Navigate, useLocation } from "react-router-dom";
 import { useOwnerSession } from "./session";
 import { supabase } from "../lib/supabase";
@@ -10,72 +12,50 @@ export function OwnerRoute({ children }: OwnerRouteProps) {
     const { owner } = useOwnerSession();
     const { pathname, search, hash } = useLocation();
     const userId = owner?.user.id;
-    const [access, setAccess] = useState<{
-        userId: string;
-        allowed: boolean;
-    } | null>(null);
-    const [error, setError] = useState("");
+    const access = useQuery({
+        queryKey: ownerKeys.access(userId ?? ""),
+        queryFn: userId ? async ({ signal }) => {
+            const { data: { user }, error: authError } = await supabase.auth.getUser();
+            if (authError) throw authError;
+            if (user?.id !== userId) return false;
 
-    useEffect(() => {
-        if (!userId) return;
-        let active = true;
-        async function checkAccess() {
-            let allowed = false;
-            try {
-                const {
-                    data: { user },
-                    error: authError,
-                } = await supabase.auth.getUser();
-                if (!authError && user?.id === userId) {
-                    const { data: profile, error: profileError } = await supabase
-                        .from("profiles")
-                        .select("is_active")
-                        .eq("id", userId)
-                        .maybeSingle();
-                    allowed = !profileError && profile?.is_active === true;
-                }
-            } catch {
-                /* A failed access check must never grant owner access. */
-            }
-            if (active) setAccess({ userId: userId!, allowed });
-        }
-        void checkAccess();
-        return () => {
-            active = false;
-        };
-    }, [userId]);
-
-    async function logout() {
-        setError("");
-        try {
+            const { data: profile, error } = await supabase.from("profiles")
+                .select("is_active").eq("id", userId).abortSignal(signal).maybeSingle();
+            if (error) throw error;
+            return profile?.is_active === true;
+        } : skipToken,
+        networkMode: "always",
+        refetchOnWindowFocus: false,
+        gcTime: 0,
+    });
+    const logout = useMutation({
+        mutationFn: async () => {
             const { error } = await supabase.auth.signOut({ scope: "local" });
             if (error) throw error;
-        } catch {
-            setError("Не удалось выйти. Проверьте подключение и попробуйте снова.");
-        }
-    }
+        },
+    });
 
     if (!owner) {
         return <Navigate to="/login/owner" state={{ from: { pathname, search, hash } }} replace />;
     }
-    if (!access || access.userId !== userId)
+    if (access.isPending)
         return (
             <div className="session-loading" role="status">
                 Проверяем доступ…
             </div>
         );
-    if (!access.allowed)
+    if (access.isError || !access.data)
         return (
             <main className="login-page">
                 <section className="login-card">
                     <h1 className={ui.title}>Кабинет владельца недоступен</h1>
                     <p>Не удалось подтвердить активный профиль владельца. Попробуйте войти снова.</p>
-                    {error && (
+                    {logout.isError && (
                         <p className={ui.error} role="alert">
-                            {error}
+                            Не удалось выйти. Проверьте подключение и попробуйте снова.
                         </p>
                     )}
-                    <button className={ui.button} type="button" onClick={() => void logout()}>
+                    <button className={ui.button} type="button" disabled={logout.isPending} onClick={() => logout.mutate()}>
                         Выйти из аккаунта
                     </button>
                 </section>

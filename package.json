@@ -25,6 +25,7 @@
     "deno": "^2.9.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-grid-layout": "2.2.3",
     "react-router-dom": "^7.18.4",
     "supabase": "^2.121.0",
     "tailwindcss": "4.3.3"

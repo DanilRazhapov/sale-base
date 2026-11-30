@@ -99,16 +99,15 @@ export function ProductForm({ storeId, categories, editing: initialProduct, busy
                 }
             }
 
-            onClose();
-        }, "Товар сохранён.");
+        }, "Товар сохранён.", onClose);
     }
 
     return (
-        <section id="product-editor" className="product-editor">
+        <section className="product-editor">
             <h2 className={ui.heading}>{editing ? `Редактирование: ${editing.name}` : "Добавить товар"}</h2>
             <form onSubmit={saveProduct}>
                 <fieldset
-                    className={ui.fieldset + " !grid !grid-cols-1 sm:!grid-cols-2 [&_input]:w-full [&_select]:w-full"}
+                    className={ui.fieldset + " grid grid-cols-1 sm:grid-cols-2"}
                     disabled={busy}
                 >
                     <label className={ui.label + " sm:col-span-2"}>
@@ -166,6 +165,7 @@ export function ProductForm({ storeId, categories, editing: initialProduct, busy
                         <input
                             className={ui.input}
                             type="number"
+                            inputMode="decimal"
                             required
                             min="0"
                             max="9999999999.99"
@@ -185,6 +185,7 @@ export function ProductForm({ storeId, categories, editing: initialProduct, busy
                         <input
                             className={ui.input}
                             type="number"
+                            inputMode="decimal"
                             required
                             min="0"
                             max="99999999999.999"
@@ -251,16 +252,12 @@ export function ProductForm({ storeId, categories, editing: initialProduct, busy
                             Фотография загрузится при сохранении товара.
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-3 sm:col-span-2">
+                    <div className="grid gap-3 sm:col-span-2 sm:flex">
                         <button className={ui.button + " button-primary"}>
                             {busy ? "Сохранение..." : editing ? "Сохранить изменения" : "Добавить товар"}
                         </button>
 
-                        {editing && (
-                            <button className={ui.button} type="button" onClick={onClose}>
-                                Отмена
-                            </button>
-                        )}
+                        <button className={ui.button} type="button" onClick={onClose}>Отмена</button>
                     </div>
                 </fieldset>
             </form>
@@ -277,8 +274,7 @@ export function ProductForm({ storeId, categories, editing: initialProduct, busy
                                 p_product_id: editing.id,
                             });
                             if (error) throw error;
-                            onClose();
-                        }, "Товар удалён.");
+                        }, "Товар удалён.", onClose);
                     }}
                 >
                     Удалить товар

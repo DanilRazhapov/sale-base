@@ -1,67 +1,68 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, type FormEvent } from "react";
+import { useOnline } from "../../shared/lib/queryClient";
 import { TerminalError, terminalRequest } from "../lib/cashierTerminal";
 import { ui } from "../../shared/lib/ui";
 import { readBinding, saveBinding, type Binding } from "../auth/offlineCashier";
 
+const bindingKey = ["cashier", "device-binding"] as const;
+
 export function TerminalPairing({ loginBusy }: { loginBusy: boolean }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const working = useRef(false);
-    const request = useRef<AbortController | null>(null);
-    const [binding, setBinding] = useState<Binding | null>(null);
-    const [checking, setChecking] = useState(true);
-    const [online, setOnline] = useState(navigator.onLine);
-    const [statusError, setStatusError] = useState("");
+    const queryClient = useQueryClient();
+    const online = useOnline();
     const [code, setCode] = useState("");
     const [name, setName] = useState("Касса №1");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
 
-    const refresh = useCallback(async () => {
-        request.current?.abort();
-        const controller = new AbortController();
-        request.current = controller;
-        setChecking(true);
-        setStatusError("");
-        try {
+    const bindingQuery = useQuery({
+        queryKey: bindingKey,
+        networkMode: "always",
+        enabled: !busy,
+        gcTime: 0,
+        refetchOnWindowFocus: false,
+        queryFn: async ({ signal }) => {
             const cached = await readBinding();
-            if (controller.signal.aborted) return;
-            setBinding(cached);
-            if (!navigator.onLine) return;
+            signal.throwIfAborted();
+            if (!navigator.onLine) return { binding: cached, statusError: "" };
+            try {
+                const binding = await terminalRequest<Binding>(
+                    { action: "device" },
+                    AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+                );
+                signal.throwIfAborted();
+                if (!binding.device?.id || typeof binding.store?.name !== "string") throw new Error("Invalid device response");
+                await saveBinding(binding);
+                return { binding, statusError: "" };
+            } catch (error) {
+                signal.throwIfAborted();
+                if (error instanceof TerminalError && error.status === 401) {
+                    await saveBinding(null);
+                    return { binding: null, statusError: "" };
+                }
+                return { binding: cached, statusError: "Не удалось проверить привязку. Проверьте подключение." };
+            }
+        },
+    });
+    const binding = bindingQuery.data?.binding;
+    const checking = bindingQuery.isFetching;
+    const statusError = bindingQuery.data?.statusError ||
+        (bindingQuery.isError ? "Не удалось проверить привязку. Проверьте подключение." : "");
+    const pairing = useMutation({
+        mutationFn: async () => {
+            // The same-origin API stores the credential in an HttpOnly cookie.
             const result = await terminalRequest<Binding>(
-                { action: "device" },
-                AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+                { action: "pairing", code, name: name.trim() },
+                AbortSignal.timeout(20_000),
             );
-            if (controller.signal.aborted) return;
-            if (!result.device?.id || typeof result.store?.name !== "string") throw new Error("Invalid device response");
-            setBinding(result);
+            if (!result.device?.id) throw new Error("Сервис не подтвердил подключение кассы.");
             await saveBinding(result);
-        } catch (error) {
-            if (controller.signal.aborted) return;
-            if (error instanceof TerminalError && error.status === 401) {
-                setBinding(null);
-                await saveBinding(null);
-            } else setStatusError("Не удалось проверить привязку. Проверьте подключение.");
-        } finally {
-            if (!controller.signal.aborted) setChecking(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        const initial = window.setTimeout(() => void refresh(), 0);
-        const connectionChanged = () => {
-            setOnline(navigator.onLine);
-            if (!working.current) void refresh();
-        };
-        window.addEventListener("online", connectionChanged);
-        window.addEventListener("offline", connectionChanged);
-        return () => {
-            request.current?.abort();
-            window.clearTimeout(initial);
-            window.removeEventListener("online", connectionChanged);
-            window.removeEventListener("offline", connectionChanged);
-        };
-    }, [refresh]);
+            return result;
+        },
+    });
 
     function open() {
         setCode(""); setError(""); setNotice("");
@@ -73,15 +74,12 @@ export function TerminalPairing({ loginBusy }: { loginBusy: boolean }) {
         if (working.current || !navigator.onLine || loginBusy) return;
         working.current = true; setBusy(true); setError(""); setNotice("");
         try {
-            // The same-origin API stores the token in HttpOnly cookie. React
-            // receives device metadata only, never the credential itself.
-            const result = await terminalRequest<Binding>({ action: "pairing", code, name: name.trim() }, AbortSignal.timeout(20_000));
-            if (!result.device?.id) throw new Error("Сервис не подтвердил подключение кассы.");
-            setBinding(result); setCode("");
-            await saveBinding(result);
+            await queryClient.cancelQueries({ queryKey: bindingKey });
+            const result = await pairing.mutateAsync();
+            queryClient.setQueryData(bindingKey, { binding: result, statusError: "" });
+            setCode("");
             dialog.current?.close();
             setNotice("Касса подключена. Теперь войдите по имени и PIN.");
-            if (navigator.onLine) await refresh();
             document.querySelector<HTMLInputElement>('input[name="username"]')?.focus();
         } catch (error) {
             setError(error instanceof Error ? error.message : "Не удалось подключить кассу.");
@@ -100,7 +98,7 @@ export function TerminalPairing({ loginBusy }: { loginBusy: boolean }) {
                 {binding ? "Изменить привязку" : "Привязать кассу"}
             </button>
         </div>
-        {online && statusError && <p className={ui.error} role="status">{statusError} <button type="button" onClick={() => void refresh()} disabled={checking || busy || loginBusy}>Повторить</button></p>}
+        {online && statusError && <p className={ui.error} role="status">{statusError} <button type="button" onClick={() => void bindingQuery.refetch()} disabled={checking || busy || loginBusy}>Повторить</button></p>}
         {notice && <p className={ui.notice} role="status">{notice}</p>}
         <dialog ref={dialog} className="terminal-dialog pairing-dialog" aria-labelledby="cashier-pairing-title">
             <div className="terminal-dialog-header">

@@ -1,3 +1,5 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOnline } from "../../shared/lib/queryClient";
 import { ui } from "../../shared/lib/ui";
 import { RealtimeClient } from "@supabase/supabase-js";
 import { readLastCatalog, saveCatalog } from "../lib/indexedDb/localCategories";
@@ -7,7 +9,7 @@ import {
     closeLocalShift, expireLocalShifts, openLocalShift, reconcileLocalShifts, shiftDeadline, visibleShift, type LocalShift,
 } from "../lib/indexedDb/localShifts";
 import { syncCashierShifts } from "../lib/syncCashierShifts";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { TerminalError, terminalRequest, terminalUnavailable, type TerminalResponse } from "../lib/cashierTerminal";
 import {
     isOfflineSessionCurrent, rejectSession, rememberSnapshot, sessionForOnlineSignIn, signInForSync, type OfflineSession,
@@ -20,43 +22,39 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
     onLogout: () => void;
     offlineSession: OfflineSession | null;
 }) {
-    const [terminal, setTerminal] = useState<TerminalResponse | null>(null);
+    const queryClient = useQueryClient();
+    const workspaceId = useId();
+    const snapshotKey = useMemo(() => ["cashier", "snapshot", workspaceId] as const, [workspaceId]);
+    const online = useOnline();
+    const [liveChannel, setLiveChannel] = useState<string>();
+    const syncTask = useRef<Promise<TerminalResponse> | null>(null);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
     const [localSession, setLocalSession] = useState(offlineSession);
+    const localSessionRef = useRef(offlineSession);
     const [requiresSignIn, setRequiresSignIn] = useState(false);
     const [showSignIn, setShowSignIn] = useState(false);
     const [signInError, setSignInError] = useState("");
     const [shifts, setShifts] = useState<LocalShift[]>([]);
     const [usingCachedSnapshot, setUsingCachedSnapshot] = useState(false);
     const working = useRef(false);
-    const loadingSnapshot = useRef(false);
-    const syncing = useRef(false);
-    const refreshPending = useRef<(() => void) | null>(null);
-    const version = useRef(0);
     const storeIdRef = useRef(offlineSession?.snapshot.store.id);
     const sessionIdRef = useRef(offlineSession?.sessionId);
 
-    const load = useCallback(async function loadSnapshot(): Promise<void> {
-        if (syncing.current) {
-            refreshPending.current = () => void loadSnapshot();
-            return;
-        }
-        const current = ++version.current;
-        loadingSnapshot.current = true;
-        try {
-            if (!navigator.onLine) {
-                throw new TerminalError("Нет подключения. Каталог откроется, если он сохранён на устройстве.", 0);
-            }
-            async function refreshCatalog() {
-                if (current !== version.current) return;
-                syncing.current = true;
-                try {
+    const snapshot = useQuery({
+        queryKey: snapshotKey,
+        queryFn: async ({ signal }): Promise<TerminalResponse | null> => {
+            try {
+                if (!navigator.onLine) {
+                    throw new TerminalError("Нет подключения. Каталог откроется, если он сохранён на устройстве.", 0);
+                }
+                async function refreshCatalog() {
+                    signal.throwIfAborted();
                     const getSnapshot = async () => {
                         const response = await terminalRequest<TerminalResponse>(
                             { action: "snapshot" },
-                            AbortSignal.timeout(20000),
+                            AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
                         );
                         if (sessionIdRef.current && sessionIdRef.current !== response.sessionId) {
                             throw new TerminalError("Сессия кассира изменилась. Войдите заново.", 401);
@@ -64,7 +62,7 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                         return response;
                     };
                     let response = await getSnapshot();
-                    if (current !== version.current) return;
+                    signal.throwIfAborted();
                     const { store, cashier } = response.data;
                     const localShifts = await expireLocalShifts(store.id);
                     const operations = await listPendingOperations(store.id);
@@ -81,7 +79,7 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                     } else if (!otherCashierPending) {
                         try {
                             changed = await syncCashierShifts(
-                                response.sessionId, pendingShifts, operations, confirmedIds, () => current === version.current,
+                                response.sessionId, pendingShifts, operations, confirmedIds, () => !signal.aborted,
                             );
                         } catch (error) {
                             if (error instanceof TerminalError && error.status === 401) throw error;
@@ -91,99 +89,124 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                         }
                     }
 
-                    if (current !== version.current) return;
+                    signal.throwIfAborted();
                     if (useCachedStock) {
                         const catalog = await readLastCatalog(store.id);
                         if (!catalog) throw new Error(syncError || "Дождитесь синхронизации сохранённых операций.");
                         response.data = { ...response.data, products: catalog.products, categories: catalog.categories };
                     } else {
                         if (changed || confirmedIds.length || syncError) response = await getSnapshot();
-                        if (current !== version.current) return;
+                        signal.throwIfAborted();
                         if (response.data.store.id !== store.id || response.data.cashier.id !== cashier.id) {
                             throw new Error("Сессия кассира изменилась. Обновите данные.");
                         }
                         response.data = await saveCatalog(response.data, confirmedIds);
                     }
 
-                    if (current !== version.current) return;
+                    signal.throwIfAborted();
                     await rememberSnapshot(response);
-                    if (current !== version.current) return;
+                    signal.throwIfAborted();
                     const latestShifts = useCachedStock
                         ? await expireLocalShifts(store.id)
                         : await reconcileLocalShifts(store.id, response.data.shift);
-                    if (current !== version.current) return;
+                    signal.throwIfAborted();
                     storeIdRef.current = store.id;
                     sessionIdRef.current = response.sessionId;
-                    setTerminal(response);
                     setShifts(latestShifts);
                     setUsingCachedSnapshot(useCachedStock);
                     setRequiresSignIn(false);
                     setError(syncError);
-                } finally {
-                    syncing.current = false;
-                    const refresh = refreshPending.current;
-                    refreshPending.current = null;
-                    if (!working.current) refresh?.();
+                    return response;
                 }
-            }
 
-            // Only one tab can reconcile the shared queue with a server snapshot at a time.
-            if (navigator.locks) await navigator.locks.request("salebase-cashier-sync", refreshCatalog);
-            else await refreshCatalog();
-        } catch (error) {
-            if (current !== version.current) return;
-            let reconnectSession: OfflineSession | null = null;
-            if (error instanceof TerminalError && error.status === 401) {
-                const sessionId = sessionIdRef.current;
-                if (sessionId) reconnectSession = await sessionForOnlineSignIn(sessionId, error, AbortSignal.timeout(8000));
-                if (current !== version.current) return;
-                if (!reconnectSession) {
-                    if (sessionId) void rejectSession(sessionId);
-                    onLogout();
-                    return;
+                // Serialize reconciliation across tabs and across cancelled queries in this workspace.
+                if (navigator.locks) {
+                    return await navigator.locks.request("salebase-cashier-sync", { signal }, refreshCatalog);
                 }
-                setLocalSession(localSession ?? reconnectSession);
-                setRequiresSignIn(true);
-            }
-
-            const storeId = storeIdRef.current;
-            const cachedSession = localSession ?? reconnectSession;
-
-            if ((reconnectSession || terminalUnavailable(error)) && storeId) {
+                const previous = syncTask.current;
+                const task = (async () => {
+                    await previous?.catch(() => {});
+                    return refreshCatalog();
+                })();
+                syncTask.current = task;
                 try {
-                    if (cachedSession && !await isOfflineSessionCurrent(cachedSession)) {
-                        if (current === version.current) onLogout();
-                        return;
+                    return await task;
+                } finally {
+                    if (syncTask.current === task) syncTask.current = null;
+                }
+            } catch (error) {
+                signal.throwIfAborted();
+                let reconnectSession: OfflineSession | null = null;
+                if (error instanceof TerminalError && error.status === 401) {
+                    const sessionId = sessionIdRef.current;
+                    if (sessionId) reconnectSession = await sessionForOnlineSignIn(sessionId, error, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
+                    signal.throwIfAborted();
+                    if (!reconnectSession) {
+                        if (sessionId) void rejectSession(sessionId);
+                        onLogout();
+                        return null;
                     }
-                    const catalog = await readLastCatalog(storeId);
-                    const localShifts = await expireLocalShifts(storeId);
-                    if (current !== version.current) return;
-                    if (catalog) {
-                        setShifts(localShifts);
-                        setUsingCachedSnapshot(true);
-                        const { products, categories } = catalog;
-                        setTerminal((previous) => {
+                    localSessionRef.current ??= reconnectSession;
+                    setLocalSession(localSessionRef.current);
+                    setRequiresSignIn(true);
+                }
+
+                const storeId = storeIdRef.current;
+                const cachedSession = localSessionRef.current ?? reconnectSession;
+
+                if ((reconnectSession || terminalUnavailable(error)) && storeId) {
+                    try {
+                        if (cachedSession && !await isOfflineSessionCurrent(cachedSession)) {
+                            signal.throwIfAborted();
+                            onLogout();
+                            return null;
+                        }
+                        const catalog = await readLastCatalog(storeId);
+                        const localShifts = await expireLocalShifts(storeId);
+                        signal.throwIfAborted();
+                        if (catalog) {
+                            setShifts(localShifts);
+                            setUsingCachedSnapshot(true);
+                            const { products, categories } = catalog;
+                            const previous = queryClient.getQueryData<TerminalResponse | null>(snapshotKey);
+                            setError(reconnectSession ? "" : "Нет связи с сервером. Операции сохраняются на устройстве.");
                             if (previous) return { ...previous, data: { ...previous.data, products, categories } };
                             if (!cachedSession || cachedSession.expiresAt <= Date.now()) return null;
                             return {
                                 sessionId: cachedSession.sessionId,
                                 data: { ...cachedSession.snapshot, products, categories },
                             };
-                        });
-                        setError(reconnectSession ? "" : "Нет связи с сервером. Операции сохраняются на устройстве.");
-                        return;
+                        }
+                    } catch (cacheError) {
+                        signal.throwIfAborted();
+                        console.warn("Не удалось прочитать каталог из IndexedDB", cacheError);
                     }
-                } catch (cacheError) {
-                    console.warn("Не удалось прочитать каталог из IndexedDB", cacheError);
                 }
-            }
 
-            if (current !== version.current) return;
-            setError(errorText(error));
-        } finally {
-            if (current === version.current) loadingSnapshot.current = false;
-        }
-    }, [localSession, onLogout]);
+                signal.throwIfAborted();
+                setError("");
+                throw error;
+            }
+        },
+        networkMode: "always",
+        gcTime: 0,
+        refetchInterval: (query) => {
+            const channel = query.state.data?.priceChannel;
+            return online && !busy && (!channel || channel !== liveChannel) ? 15_000 : false;
+        },
+        refetchIntervalInBackground: true,
+        refetchOnWindowFocus: () => !working.current,
+        refetchOnReconnect: () => !working.current,
+    });
+    const terminal = snapshot.data ?? null;
+    const { refetch } = snapshot;
+    const load = useCallback(async () => {
+        await refetch({ cancelRefetch: false });
+    }, [refetch]);
+    const actionMutation = useMutation({ mutationFn: (action: () => Promise<void>) => action() });
+    const reconnectMutation = useMutation({
+        mutationFn: ({ session, pin }: { session: OfflineSession; pin: string }) => signInForSync(session, pin),
+    });
 
     const shift = terminal ? visibleShift(terminal.data.shift, shifts, usingCachedSnapshot) : null;
 
@@ -196,30 +219,10 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
             throw new Error("Смена уже закрыта. Откройте новую смену.");
         }
         const products = await enqueueOperation(operation, shift);
-        setTerminal((previous) => previous?.data.store.id === operation.store_id
+        queryClient.setQueryData<TerminalResponse | null>(snapshotKey, (previous) => previous?.data.store.id === operation.store_id
             ? { ...previous, data: { ...previous.data, products } }
             : previous);
     }
-
-    useEffect(() => {
-        const initial = window.setTimeout(() => void load(), 0);
-        const refresh = () => {
-            if (!working.current && !loadingSnapshot.current) void load();
-        };
-        const invalidate = () => {
-            ++version.current;
-            loadingSnapshot.current = false;
-            refreshPending.current = null;
-        };
-        window.addEventListener("focus", refresh);
-        window.addEventListener("online", refresh);
-        return () => {
-            invalidate();
-            window.clearTimeout(initial);
-            window.removeEventListener("focus", refresh);
-            window.removeEventListener("online", refresh);
-        };
-    }, [load]);
 
     const ownLocalShift = shifts.find((row) => !row.close && row.shift.cashier_id === terminal?.data.cashier.id);
     const timedShift = ownLocalShift?.shift ?? terminal?.data.shift;
@@ -244,7 +247,7 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                 if (!active) return;
                 setShifts(localShifts);
                 setNotice("Смена закрыта автоматически по истечении срока.");
-                if (navigator.onLine && !working.current && !loadingSnapshot.current) void load();
+                if (navigator.onLine && !working.current) void load();
             } catch (failure) {
                 if (active) setError(errorText(failure));
             }
@@ -279,11 +282,10 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
     useEffect(() => {
         let active = true;
         let timer: number | undefined;
-        let poll: number | undefined;
         let realtime: RealtimeClient | undefined;
 
         function canRefresh() {
-            return !working.current && !loadingSnapshot.current && !syncing.current;
+            return !working.current && queryClient.isFetching({ queryKey: snapshotKey }) === 0;
         }
 
         function refreshWhenIdle() {
@@ -300,14 +302,6 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
             if (active && timer === undefined) timer = window.setTimeout(refreshWhenIdle, 100);
         }
 
-        function startPolling() {
-            if (poll !== undefined) return;
-            poll = window.setInterval(() => {
-                if (navigator.onLine && canRefresh()) void load();
-            }, 15000);
-        }
-
-        startPolling();
         const url = import.meta.env.VITE_SUPABASE_URL;
         const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
         if (priceChannel && url && key) {
@@ -319,23 +313,17 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                 .on("broadcast", { event: "snapshot_changed" }, requestRefresh)
                 .subscribe((status) => {
                     if (!active) return;
-                    if (status === "SUBSCRIBED") {
-                        window.clearInterval(poll);
-                        poll = undefined;
-                        requestRefresh();
-                    } else {
-                        startPolling();
-                    }
+                    setLiveChannel(status === "SUBSCRIBED" ? priceChannel : undefined);
+                    if (status === "SUBSCRIBED") requestRefresh();
                 });
         }
 
         return () => {
             active = false;
             window.clearTimeout(timer);
-            window.clearInterval(poll);
             void realtime?.removeAllChannels();
         };
-    }, [load, priceChannel]);
+    }, [load, priceChannel, queryClient, snapshotKey]);
 
     async function reconnect(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -345,27 +333,30 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
         if (typeof pin !== "string" || !/^\d{4,12}$/.test(pin)) return;
 
         working.current = true;
-        ++version.current;
-        loadingSnapshot.current = false;
         setBusy(true);
         setSignInError("");
         form.reset();
         try {
-            const result = await signInForSync(localSession, pin);
+            await queryClient.cancelQueries({ queryKey: snapshotKey });
+            const result = await reconnectMutation.mutateAsync({ session: localSession, pin });
             sessionIdRef.current = result.sessionId;
-            setTerminal((previous) => previous && {
+            queryClient.setQueryData<TerminalResponse | null>(snapshotKey, (previous) => previous && {
                 sessionId: result.sessionId,
                 data: { ...previous.data, expires_at: result.expires_at },
             });
+            localSessionRef.current = null;
             setLocalSession(null);
             setRequiresSignIn(false);
             setShowSignIn(false);
         } catch (failure) {
             setSignInError(errorText(failure));
+            return;
         } finally {
+            reconnectMutation.reset();
             working.current = false;
             setBusy(false);
         }
+        void load();
     }
 
     async function run(action: () => Promise<void>, success: string, refreshInBackground = false) {
@@ -376,15 +367,14 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
         }
 
         working.current = true;
-        ++version.current;
-        loadingSnapshot.current = false;
         setBusy(true);
         setError("");
         setNotice("");
 
         let saved = false;
         try {
-            await action();
+            await queryClient.cancelQueries({ queryKey: snapshotKey });
+            await actionMutation.mutateAsync(action);
             saved = true;
             setNotice(success);
             if (!refreshInBackground) await load();
@@ -395,7 +385,8 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                     ? await sessionForOnlineSignIn(sessionId, error, AbortSignal.timeout(8000))
                     : null;
                 if (reconnectSession) {
-                    setLocalSession(localSession ?? reconnectSession);
+                    localSessionRef.current ??= reconnectSession;
+                    setLocalSession(localSessionRef.current);
                     setRequiresSignIn(true);
                     setError("Для этого действия войдите онлайн.");
                     return;
@@ -433,6 +424,7 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
         }
     }
 
+    const displayedError = error || (snapshot.isError ? errorText(snapshot.error) : "");
     const syncNotice = requiresSignIn && (
         <div className="pos-shift-warning">
             <span role="status">Для синхронизации войдите онлайн. Продажи пока сохраняются на устройстве.</span>
@@ -475,7 +467,7 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                     queueOperation={queueOperation}
                     changeShift={changeShift}
                     run={run}
-                    error={error}
+                    error={displayedError}
                     notice={notice}
                     syncNotice={syncNotice}
                 />
@@ -483,9 +475,9 @@ export function CashierWorkspace({ onLogout, offlineSession }: {
                 <div className="mx-auto mt-[15vh] max-w-lg text-center [&_h1]:mb-4 [&_button]:m-2">
                     <h1 className={ui.title}>Рабочее место кассира</h1>
                     {syncNotice}
-                    {error ? (
+                    {displayedError ? (
                         <>
-                            <p role="alert">{error}</p>
+                            <p role="alert">{displayedError}</p>
                             <button className={ui.button} onClick={() => void load()}>
                                 Повторить
                             </button>

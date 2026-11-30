@@ -10,6 +10,7 @@ import HomePage from "./pages/HomePage";
 import { CreateCashierPage } from "./pages/CreateCashierPage";
 import CreateStorePage from "./pages/CreateStorePage";
 import StorePage from "./pages/StorePage";
+import StoreDashboardPage from "./pages/StoreDashboardPage";
 import StoreStockPage from "./pages/StoreStockPage";
 import StoreInventoryPage from "./pages/StoreInventoryPage";
 
@@ -34,7 +35,8 @@ function OwnerRoutes() {
                 <Route path="/cashier/new" element={<CreateCashierPage />} />
                 <Route path="/store/new" element={<CreateStorePage />} />
                 <Route path="/store/:storeId" element={<StoreLayout />}>
-                    <Route index element={<StorePage />} />
+                    <Route index element={<StoreDashboardPage />} />
+                    <Route path="operations" element={<StorePage />} />
                     <Route path="stock" element={<StoreStockPage />} />
                     <Route path="inventory" element={<StoreInventoryPage />} />
                 </Route>

@@ -35,8 +35,8 @@ export function OwnerMovementForm({ storeId, products, busy, runAction }: Props)
     }
 
     return (
-        <section className="store-section">
-            <h2 className={ui.heading}>Приход и списание владельцем</h2>
+        <section className="catalog-panel w-full max-w-3xl">
+            <h2 className={ui.heading}>Приход или списание</h2>
             <form onSubmit={recordMovement}>
                 <fieldset className={ui.fieldset} disabled={busy || !products.length}>
                     <label className={ui.label}>
@@ -82,6 +82,7 @@ export function OwnerMovementForm({ storeId, products, busy, runAction }: Props)
                             className={ui.input}
                             required
                             type="number"
+                            inputMode="decimal"
                             min="0.001"
                             max="99999999999.999"
                             step="0.001"

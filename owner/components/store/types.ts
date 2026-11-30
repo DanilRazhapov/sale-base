@@ -11,4 +11,4 @@ export type Product = {
     updated_at: string | null;
 };
 
-export type RunStoreAction = (action: () => Promise<void>, success: string) => Promise<void>;
+export type RunStoreAction = (action: () => Promise<void>, success: string, onSuccess?: () => void) => Promise<void>;

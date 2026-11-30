@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { ui } from "../../shared/lib/ui";
 import { useRef, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
@@ -9,22 +10,12 @@ const RegisterPage = () => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
 
-    const [busy, setBusy] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
     const submitting = useRef(false);
     const navigate = useNavigate();
 
-    async function handleRegister(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        if (submitting.current) return;
-        if (!fullName.trim()) {
-            setErrorMessage("Введите ваше имя.");
-            return;
-        }
-        submitting.current = true;
-        setBusy(true);
-        setErrorMessage("");
-        try {
+    const submit = useMutation({
+        mutationFn: async () => {
             const { error } = await supabase.auth.signUp({
                 email: email.trim(),
                 password,
@@ -35,18 +26,29 @@ const RegisterPage = () => {
                     },
                 },
             });
+            if (error) throw error;
+        },
+    });
+    const busy = submit.isPending;
 
-            if (error) {
-                setErrorMessage(error.message);
-                return;
-            }
+    async function handleRegister(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (submitting.current) return;
+        if (!fullName.trim()) {
+            setErrorMessage("Введите ваше имя.");
+            return;
+        }
+        submitting.current = true;
+        setErrorMessage("");
+        try {
+            await submit.mutateAsync();
 
             navigate("/login/owner", { state: { registered: true } });
-        } catch {
-            setErrorMessage("Не удалось создать аккаунт. Проверьте подключение и попробуйте снова.");
+        } catch (error) {
+            setErrorMessage(error instanceof Error ? error.message : "Не удалось создать аккаунт. Проверьте подключение и попробуйте снова.");
         } finally {
             submitting.current = false;
-            setBusy(false);
+            submit.reset();
         }
     }
 

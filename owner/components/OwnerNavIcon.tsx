@@ -1,14 +1,18 @@
-type OwnerNavIconName = "home" | "store" | "products" | "stock" | "store-add" | "cashier-add" | "more" | "account";
+type OwnerNavIconName = "home" | "store" | "products" | "stock" | "store-add" | "cashier-add" | "more" | "account"
+    | "move" | "resize" | "remove";
 
 const paths: Record<OwnerNavIconName, string> = {
     more: "M4 6h16M4 12h16M4 18h16",
     account: "M20 21v-2a8 8 0 0 0-16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
-    home: "m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9",
+    home: "M3 3h7v7H3zM14 3h7v11h-7zM3 14h7v7H3zM14 18h7v3h-7z",
     store: "M3 10h18l-2-6H5l-2 6Zm1 0v10h16V10M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0",
     products: "m12 3 9 5v8l-9 5-9-5V8l9-5Zm-9 5 9 5 9-5M12 13v8M7.5 5.5l9 5",
     stock: "M4 4h16v16H4V4Zm0 6h16M10 4v6M9 15h6",
     "store-add": "M13 20H4V10M3 10h18l-2-6H5l-2 6ZM8 20v-6h5M18 14v8M14 18h8",
     "cashier-add": "M15 21H3v-2a6 6 0 0 1 10-4M18 14v8M14 18h8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+    move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3",
+    resize: "M7 17 17 7M7 12v5h5m0-10h5v5",
+    remove: "m6 6 12 12M6 18 18 6",
 };
 
 export function OwnerNavIcon({ name }: { name: OwnerNavIconName }) {

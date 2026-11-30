@@ -1,3 +1,6 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useOwnerSession } from "../auth/session";
+import { ownerKeys } from "../lib/queryKeys";
 import { ui } from "../../shared/lib/ui";
 import { useRef, useState, type FormEvent } from "react";
 import { FunctionsHttpError } from "@supabase/supabase-js";
@@ -7,10 +10,24 @@ import { supabase } from "../lib/supabase";
 const CreateStorePage = () => {
     const [name, setName] = useState("");
     const [address, setAddress] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
     const submitting = useRef(false);
     const navigate = useNavigate();
+    const { owner } = useOwnerSession();
+    const queryClient = useQueryClient();
+    const createStore = useMutation({
+        mutationFn: async (body: { name: string; address: string }) => {
+            const { data, error } = await supabase.functions.invoke("create-store", { body });
+            if (error) throw error;
+            return data;
+        },
+        onSuccess: async () => {
+            const queryKey = ownerKeys.stores(owner!.user.id);
+            await queryClient.cancelQueries({ queryKey });
+            await queryClient.invalidateQueries({ queryKey });
+        },
+    });
+    const isSubmitting = createStore.isPending;
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -29,34 +46,8 @@ const CreateStorePage = () => {
         }
 
         submitting.current = true;
-        setIsSubmitting(true);
         try {
-            const { data, error } = await supabase.functions.invoke("create-store", {
-                body: { name: trimmedName, address: trimmedAddress },
-            });
-
-            if (error) {
-                if (error instanceof FunctionsHttpError) {
-                    const status = error.context.status;
-                    const response = await error.context.json().catch(() => null);
-                    if (status === 401) {
-                        setErrorMessage("Сессия истекла. Войдите в аккаунт снова.");
-                    } else if (status === 403) {
-                        setErrorMessage("Для создания магазина нужен активный профиль.");
-                    } else if (status === 400) {
-                        setErrorMessage("Проверьте имя и адрес магазина.");
-                    } else {
-                        setErrorMessage(
-                            typeof response?.error === "string"
-                                ? response.error
-                                : "Не удалось создать магазин. Попробуйте позже.",
-                        );
-                    }
-                } else {
-                    setErrorMessage("Не удалось связаться с сервисом создания магазина. Проверьте подключение.");
-                }
-                return;
-            }
+            const data = await createStore.mutateAsync({ name: trimmedName, address: trimmedAddress });
 
             if (typeof data?.store?.id !== "string" || !data.store.id) {
                 setErrorMessage("Сервис не вернул ID магазина. Проверьте список магазинов перед повторной отправкой.");
@@ -66,11 +57,28 @@ const CreateStorePage = () => {
             navigate(`/store/${encodeURIComponent(data.store.id)}`, {
                 replace: true,
             });
-        } catch {
-            setErrorMessage("Не удалось создать магазин. Проверьте подключение и попробуйте позже.");
+        } catch (error) {
+            if (error instanceof FunctionsHttpError) {
+                const status = error.context.status;
+                const response = await error.context.json().catch(() => null);
+                if (status === 401) {
+                    setErrorMessage("Сессия истекла. Войдите в аккаунт снова.");
+                } else if (status === 403) {
+                    setErrorMessage("Для создания магазина нужен активный профиль.");
+                } else if (status === 400) {
+                    setErrorMessage("Проверьте имя и адрес магазина.");
+                } else {
+                    setErrorMessage(
+                        typeof response?.error === "string"
+                            ? response.error
+                            : "Не удалось создать магазин. Попробуйте позже.",
+                    );
+                }
+            } else {
+                setErrorMessage("Не удалось связаться с сервисом создания магазина. Проверьте подключение.");
+            }
         } finally {
             submitting.current = false;
-            setIsSubmitting(false);
         }
     }
 

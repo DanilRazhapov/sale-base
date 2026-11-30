@@ -1,14 +1,18 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { Outlet, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOwnerSession } from "../auth/session";
+import { ownerKeys } from "../lib/queryKeys";
+import { Outlet, useMatch, useOutletContext, useParams } from "react-router-dom";
 import type { Store, Category, Product } from "../components/store/types";
 import { readStoreCatalog, requireStoreOwner, storeErrorMessage, isStoreId} from "../lib/storeData";
 import Throbber from "../../shared/components/Throbber";
+import type { OwnerLayoutContext } from "./OwnerLayout";
 
 export type StoreLayoutContext = {
     store: Store;
     products: Product[];
     categories: Category[];
     catalogError: string;
+    catalogLoading: boolean;
     reloadCatalog: () => Promise<void>;
 };
 
@@ -18,67 +22,28 @@ export function StoreLayout() {
 }
 
 function StoreCatalogLayout({ storeId }: { storeId: string | undefined }) {
-    const [store, setStore] = useState<Store | null>(null);
-    const [categories, setCategories] = useState<Category[]>([]);
-    const [products, setProducts] = useState<Product[]>([]);
+    const { stores } = useOutletContext<OwnerLayoutContext>();
+    const dashboard = useMatch("/store/:storeId");
+    const listedStore = dashboard ? stores.find((item) => item.id === storeId) : undefined;
+    const { owner } = useOwnerSession();
+    const queryClient = useQueryClient();
+    const storeKey = ownerKeys.store(owner!.user.id, storeId);
+    const catalog = useQuery({
+        queryKey: [...storeKey, "catalog"],
+        queryFn: async ({ signal }) => {
+            if (!isStoreId(storeId)) throw new Error("Invalid store ID");
+            await requireStoreOwner(storeId, signal);
+            return readStoreCatalog(storeId, signal);
+        },
+        refetchInterval: 15_000,
+        refetchIntervalInBackground: true,
+    });
+    const loading = catalog.isPending && !catalog.isPaused;
+    const error = catalog.isError ? storeErrorMessage(catalog.error) :
+        catalog.isPaused && !catalog.data ? "Для загрузки магазина нужно подключение." : "";
+    const displayedStore = catalog.data?.store ?? listedStore;
 
-    const version = useRef(0);
-    const pendingLoad = useRef<Promise<void> | null>(null);
-
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    const loadCatalog = useCallback((force = false) => {
-            if (!force && pendingLoad.current) return pendingLoad.current;
-    
-            const currentVersion = ++version.current;
-            const request = (async () => {
-                try {
-                    if (!isStoreId(storeId)) {
-                        throw new Error("Invalid store ID");
-                    }
-
-                    await requireStoreOwner(storeId);
-    
-                    const catalog = await readStoreCatalog(storeId);
-
-                    if (currentVersion !== version.current) return;
-    
-                    setStore(catalog.store);
-                    setCategories(catalog.categories);
-                    setProducts(catalog.products);
-                    setError("");
-                } catch (error) {
-                    if (currentVersion === version.current) setError(storeErrorMessage(error));
-                } finally {
-                    if (currentVersion === version.current) setLoading(false);
-                }
-            })();
-            pendingLoad.current = request;
-            void request.finally(() => {
-                if (pendingLoad.current === request) pendingLoad.current = null;
-            });
-            return request;
-        }, [storeId]);
-
-    useEffect(() => {
-            const initial = window.setTimeout(() => void loadCatalog(), 0);
-            const refresh = () => void loadCatalog();
-            const invalidate = () => {
-                ++version.current;
-                pendingLoad.current = null;
-            };
-            const timer = window.setInterval(refresh, 15000);
-            window.addEventListener("focus", refresh);
-            return () => {
-                invalidate();
-                window.clearTimeout(initial);
-                window.clearInterval(timer);
-                window.removeEventListener("focus", refresh);
-            };
-        }, [loadCatalog]);
-        
-    if (loading) {
+    if (loading && !displayedStore) {
         return (
             <main className="management-page">
                 <Throbber 
@@ -89,12 +54,11 @@ function StoreCatalogLayout({ storeId }: { storeId: string | undefined }) {
         )
     }
 
-    if (!store) {
+    if (!displayedStore) {
         return (
-            <main className="management-page">
-                <p>{error || "Магазин не найден."}</p>
-
-                <button onClick={() => void loadCatalog()}>
+            <main className="owner-page">
+                <p className="ui-error m-0" role="alert">{error || "Магазин не найден."}</p>
+                <button type="button" className="ui-button justify-self-start" onClick={() => void catalog.refetch()}>
                     Повторить
                 </button>
             </main>
@@ -104,11 +68,12 @@ function StoreCatalogLayout({ storeId }: { storeId: string | undefined }) {
     return (    
         <Outlet 
             context={{
-                store,
-                products,
-                categories,
+                store: displayedStore,
+                products: catalog.data?.products ?? [],
+                categories: catalog.data?.categories ?? [],
                 catalogError: error,
-                reloadCatalog: () => loadCatalog(true),
+                catalogLoading: loading,
+                reloadCatalog: () => queryClient.invalidateQueries({ queryKey: storeKey }),
             } satisfies StoreLayoutContext}
         />
     )

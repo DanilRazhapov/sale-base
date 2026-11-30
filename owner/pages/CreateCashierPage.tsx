@@ -1,3 +1,6 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useOwnerSession } from "../auth/session";
+import { ownerKeys } from "../lib/queryKeys";
 import { useRef, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { FunctionsHttpError } from "@supabase/supabase-js";
@@ -18,13 +21,27 @@ export function CreateCashierPage() {
         ? stores.find((store) => store.id === cashierStoreId)?.id ?? ""
         : selectedStoreId ?? stores[0]?.id ?? "";
 
-    const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
     const [createdCashier, setCreatedCashier] = useState<CreatedCashier | null>(null);
     const submitting = useRef(false);
 
     const [name, setName] = useState("");
     const [pin, setPin] = useState("");
+    const { owner } = useOwnerSession();
+    const queryClient = useQueryClient();
+    const createCashier = useMutation({
+        mutationFn: async () => {
+            const { data, error } = await supabase.functions.invoke("create-cashier", {
+                body: { store_id: storeId, name: name.trim(), pin },
+            });
+            if (error) throw error;
+            return data;
+        },
+        onSuccess: () => queryClient.invalidateQueries({
+            queryKey: [...ownerKeys.store(owner!.user.id, storeId), "operations"],
+        }),
+    });
+    const isSubmitting = createCashier.isPending;
 
     async function handleCreateCashier(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -47,21 +64,8 @@ export function CreateCashierPage() {
         }
 
         submitting.current = true;
-        setIsSubmitting(true);
         try {
-            const { data, error } = await supabase.functions.invoke("create-cashier", {
-                body: { store_id: storeId, name: name.trim(), pin },
-            });
-
-            if (error) {
-                if (error instanceof FunctionsHttpError) {
-                    const response = await error.context.json().catch(() => null);
-                    setErrorMessage(response?.error ?? "Не удалось создать кассира.");
-                } else {
-                    setErrorMessage("Не удалось связаться с сервисом создания кассира.");
-                }
-                return;
-            }
+            const data = await createCashier.mutateAsync();
 
             if (!data?.cashier?.id) {
                 setErrorMessage("Сервис не подтвердил создание кассира.");
@@ -70,11 +74,16 @@ export function CreateCashierPage() {
             setCreatedCashier(data.cashier);
             setName("");
             setPin("");
-        } catch {
-            setErrorMessage("Не удалось создать кассира. Проверьте подключение.");
+        } catch (error) {
+            if (error instanceof FunctionsHttpError) {
+                const response = await error.context.json().catch(() => null);
+                setErrorMessage(response?.error ?? "Не удалось создать кассира.");
+            } else {
+                setErrorMessage("Не удалось связаться с сервисом создания кассира.");
+            }
         } finally {
             submitting.current = false;
-            setIsSubmitting(false);
+            createCashier.reset();
         }
     }
 
