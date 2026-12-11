@@ -1,4 +1,23 @@
 @layer components {
+  .dashboard-page {
+    --dashboard-category-1: #ddef9a;
+    --dashboard-category-2: #e5ddf7;
+    --dashboard-category-3: var(--ink);
+    --dashboard-category-4: #bca8df;
+    --dashboard-category-5: #a6b86b;
+    --dashboard-category-6: #92949b;
+  }
+  .owner-layout[data-theme="dark"] .dashboard-page {
+    --brand-tint: #353361;
+    --dashboard-revenue-color: #91bfaa;
+    --dashboard-revenue-fill: #416d57;
+    --dashboard-category-1: var(--dashboard-revenue-color);
+    --dashboard-category-2: #8995ab;
+    --dashboard-category-3: #b8a685;
+    --dashboard-category-4: #679fa0;
+    --dashboard-category-5: #a98e9b;
+    --dashboard-category-6: #cddacf;
+  }
   .dashboard-panel {
     @apply min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-5;
   }
@@ -31,6 +50,14 @@
   }
   .dashboard-periods button {
     @apply min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold text-muted hover:bg-surface-soft aria-pressed:bg-action aria-pressed:text-on-action;
+  }
+  .owner-layout[data-theme="dark"] .dashboard-periods button[aria-pressed="true"] {
+    background-color: #385748;
+    box-shadow: inset 0 0 0 1px #789b87;
+    color: var(--ink);
+  }
+  .owner-layout[data-theme="dark"] .dashboard-periods button:focus-visible {
+    outline-color: var(--dashboard-revenue-color);
   }
   .dashboard-widgets {
     @apply grid min-w-0 gap-3;
@@ -156,13 +183,15 @@
     @apply stroke-line [stroke-dasharray:4_5];
   }
   .dashboard-revenue-line {
-    @apply fill-none stroke-brand stroke-3 [stroke-linecap:round] [stroke-linejoin:round];
+    @apply fill-none stroke-3 [stroke-linecap:round] [stroke-linejoin:round];
+    stroke: var(--dashboard-revenue-color, var(--brand));
   }
   .dashboard-guide-line {
     @apply stroke-line-strong [stroke-dasharray:4_4];
   }
   .dashboard-chart-point {
-    @apply fill-brand stroke-surface stroke-2;
+    @apply stroke-surface stroke-2;
+    fill: var(--dashboard-revenue-color, var(--brand));
   }
   .dashboard-donut-body {
     container-type: size;

@@ -1,4 +1,4 @@
-/* Owner palette follows the cashier workspace; shared styles consume these tokens. */
+/* Light and dark palettes for the Owner workspace. */
 @layer base {
   :root {
     color-scheme: only light;
@@ -25,5 +25,45 @@
     --success-line: #c6d68c;
     --overlay: #24232985;
     --shadow-card: 0 12px 45px #24232912;
+  }
+}
+
+@layer components {
+  .owner-layout[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #171a16;
+    --surface: #1d2e25;
+    --surface-soft: #293b31;
+    --surface-muted: #304338;
+    --ink: #f0f3e9;
+    --muted: #b0baaa;
+    --placeholder: var(--muted);
+    --line: #3c4539;
+    --line-soft: #323a30;
+    --line-strong: #778571;
+    --brand: #dce9b2;
+    --brand-soft: #2c4436;
+    --brand-tint: #383144;
+    --brand-line: #526742;
+    --brand-hover: #edf5d8;
+    --action: #ddef9a;
+    --action-hover: #edf6c7;
+    --on-action: #232b18;
+    --danger: #e8b4c9;
+    --danger-soft: #321621;
+    --danger-line: #985e75;
+    --danger-action: #65253c;
+    --danger-hover: #78344f;
+    --success: #b9db9d;
+    --success-soft: #293923;
+    --success-line: #526b47;
+    --warning: #f3d097;
+    --warning-soft: #3d3020;
+    --overlay: #0a0c09b3;
+    --shadow-card: 0 12px 45px #090b0880;
+  }
+
+  .owner-layout .button-danger {
+    --on-action: #ffffff;
   }
 }

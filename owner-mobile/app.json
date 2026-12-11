@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "SaleBase Owner",
+    "slug": "salebase-owner",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.salebase.owner", "supportsTablet": true },
+    "android": { "package": "com.salebase.owner" },
+    "plugins": [
+      ["expo-image-picker", {
+        "photosPermission": "Разрешите SaleBase выбрать фотографию товара.",
+        "cameraPermission": false,
+        "microphonePermission": false
+      }]
+    ]
+  }
+}

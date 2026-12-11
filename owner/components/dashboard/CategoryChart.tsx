@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { dashboardMoney, type DashboardData } from "../../lib/dashboard";
 
-const colors = ["#ddef9a", "#e5ddf7", "#242329", "#bca8df", "#a6b86b", "#92949b"];
+const categoryColorCount = 6;
 
 export function CategoryChart({ categories }: Pick<DashboardData, "categories">) {
     const titleId = useId();
@@ -29,7 +29,7 @@ export function CategoryChart({ categories }: Pick<DashboardData, "categories">)
                         <svg viewBox="0 0 200 200" className="dashboard-donut" role="group"
                             aria-label="Доля выручки по категориям. Наведите на сектор или выберите его клавишей Tab.">
                             {segments.map((entry, index) => <circle key={index} cx="100" cy="100" r="78" fill="none"
-                                stroke={colors[index % colors.length]} strokeWidth={selected === index ? 28 : 22}
+                                stroke={`var(--dashboard-category-${index % categoryColorCount + 1})`} strokeWidth={selected === index ? 28 : 22}
                                 strokeDasharray={`${entry.revenue / total * circumference} ${circumference}`}
                                 strokeDashoffset={-entry.offset} transform="rotate(-90 100 100)"
                                 opacity={selected !== null && selected !== index ? 0.35 : 1}

@@ -38,8 +38,8 @@ export function RevenueChart({ daily }: Pick<DashboardData, "daily">) {
                         (index ?? daily.length - 1) + (event.key === "ArrowLeft" ? -1 : 1))));
                 }}>
                 <defs><linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="var(--brand-soft)" stopOpacity="0.85" />
-                    <stop offset="100%" stopColor="var(--brand-soft)" stopOpacity="0.08" />
+                    <stop offset="0%" stopColor="var(--dashboard-revenue-fill, var(--brand-soft))" stopOpacity="0.85" />
+                    <stop offset="100%" stopColor="var(--dashboard-revenue-fill, var(--brand-soft))" stopOpacity="0.08" />
                 </linearGradient></defs>
                 {[0, 0.5, 1].map((ratio) => (
                     <g key={ratio}>

@@ -9,13 +9,22 @@
     @apply shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)];
   }
   .owner-header-inner {
-    @apply mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-8;
+    @apply mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8;
+  }
+  .owner-header-actions {
+    @apply flex min-w-0 items-center gap-2 sm:gap-3;
   }
   .owner-brand {
     @apply shrink-0 text-lg font-bold tracking-tight text-ink;
   }
   .owner-store-trigger {
-    @apply flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl bg-surface-soft px-3 text-sm font-semibold hover:bg-brand-tint;
+    @apply flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-xl bg-surface-soft px-2 text-sm font-semibold hover:bg-brand-tint sm:gap-2 sm:px-3;
+  }
+  .owner-theme-switch {
+    @apply flex shrink-0 gap-0.5 rounded-xl bg-surface-soft p-0.5;
+  }
+  .owner-theme-switch button {
+    @apply grid size-11 cursor-pointer place-items-center rounded-lg border border-transparent text-muted hover:text-ink aria-pressed:border-line aria-pressed:bg-surface aria-pressed:text-ink;
   }
   .owner-content {
     @apply min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-py-4;

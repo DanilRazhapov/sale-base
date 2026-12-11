@@ -8,6 +8,7 @@ import { supabase } from "../lib/supabase";
 import { isStoreId } from "../lib/storeData";
 import { OwnerNavIcon } from "../components/OwnerNavIcon";
 import { OwnerSheet } from "../components/OwnerSheet";
+import { readOwnerThemeMode, saveOwnerThemeMode, type OwnerThemeMode } from "../lib/ownerTheme";
 
 type OwnedStore = { id: string; name: string; address: string | null };
 
@@ -47,6 +48,8 @@ function OwnerWorkspace({ user }: { user: User }) {
     const storeSuffix = section === "inventory" || section === "stock" ? "/" + section : "";
     const storageKey = "salebase.owner.store." + user.id;
     const [lastStoreId, setLastStoreId] = useState(() => readSelection(storageKey));
+    const [themeMode, setThemeMode] = useState(() => readOwnerThemeMode(user.id));
+    const [themeSwitchFailed, setThemeSwitchFailed] = useState(false);
     const stores = useQuery({
         queryKey: ownerKeys.stores(user.id),
         queryFn: async ({ signal }) => {
@@ -102,18 +105,40 @@ function OwnerWorkspace({ user }: { user: User }) {
 
     const retryStores = () => { void stores.refetch(); };
 
+    function switchThemeMode(mode: OwnerThemeMode) {
+        if (mode !== themeMode && !saveOwnerThemeMode(user.id, mode)) {
+            setThemeSwitchFailed(true);
+            return;
+        }
+        setThemeSwitchFailed(false);
+        setThemeMode(mode);
+    }
+
     return (
-        <div className="owner-layout">
+        <div className="owner-layout" data-theme={themeMode}>
             <header className="owner-header">
                 <div className="owner-header-inner">
                     <Link to="/" className="owner-brand">SaleBase</Link>
-                    <button type="button" className="owner-store-trigger" aria-haspopup="dialog"
-                        onClick={() => storesSheet.current?.showModal()}>
-                        <OwnerNavIcon name="store" />
-                        <span className="truncate">{selectedStore?.name ?? "Магазины"}</span>
-                        <span aria-hidden="true">⌄</span>
-                    </button>
+                    <div className="owner-header-actions">
+                        <button type="button" className="owner-store-trigger" aria-haspopup="dialog"
+                            onClick={() => storesSheet.current?.showModal()}>
+                            <OwnerNavIcon name="store" />
+                            <span className="truncate">{selectedStore?.name ?? "Магазины"}</span>
+                            <span className="shrink-0" aria-hidden="true">⌄</span>
+                        </button>
+                        <div className="owner-theme-switch" role="group" aria-label="Цветовая тема">
+                            <button type="button" aria-label="Светлая тема" title="Светлая тема"
+                                aria-pressed={themeMode === "light"} onClick={() => switchThemeMode("light")}>
+                                <OwnerNavIcon name="sun" />
+                            </button>
+                            <button type="button" aria-label="Тёмная тема" title="Тёмная тема"
+                                aria-pressed={themeMode === "dark"} onClick={() => switchThemeMode("dark")}>
+                                <OwnerNavIcon name="moon" />
+                            </button>
+                        </div>
+                    </div>
                 </div>
+                {themeSwitchFailed && <p role="alert" className="mx-auto max-w-6xl px-3 pb-2 text-sm text-danger sm:px-8">Не удалось сохранить тему в этом браузере.</p>}
             </header>
             <div className="owner-content" ref={content}>
                 <Outlet context={{ ...storeList, selectedStoreId: selectedStore?.id, retryStores } satisfies OwnerLayoutContext} />

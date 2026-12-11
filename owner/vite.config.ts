@@ -1,4 +1,4 @@
-import { createFrontendConfig } from '../vite.config.js'
+import { createFrontendConfig } from '../config/web-vite.js'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { fileURLToPath } from 'node:url'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'

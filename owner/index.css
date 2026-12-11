@@ -9,6 +9,6 @@
 @import "./styles/dashboard.css";
 @import "./styles/catalog.css";
 
-@config "../tailwind.config.js";
+@config "../config/tailwind.config.js";
 @source "./**/*.{ts,tsx,html}";
 @source "../shared/**/*.{ts,tsx}";
